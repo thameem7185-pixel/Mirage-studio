@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10110f">
+<title>Mirage Studio — Live Vision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#10110f;--panel:#181a17;--panel2:#20231f;--line:#30352f;--text:#f2f3ed;--muted:#a5aa9f;--soft:#777e72;--accent:#d8aa32;--accent2:#f0c95c;--good:#82c99c;--danger:#ef8580;--shadow:0 18px 50px #0005}
+:root[data-theme="light"]{color-scheme:light;--bg:#f2f3ee;--panel:#fff;--panel2:#f4f5ef;--line:#dfe3d9;--text:#20251f;--muted:#596255;--soft:#7d8678;--accent:#a77a12;--accent2:#c09122;--good:#26774b;--danger:#b53b34;--shadow:0 18px 50px #26301a12}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}
+header{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px);gap:20px}
+.brand{display:flex;align-items:center;gap:13px}.mark{width:38px;height:38px;border:1px solid var(--accent);border-radius:12px;display:grid;place-items:center;color:var(--accent);font:700 18px Fraunces,serif}
+.brand h1{font:600 22px Fraunces,serif;letter-spacing:-.4px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.head-actions{display:flex;align-items:center;gap:10px}.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;padding:8px 12px;border:1px solid var(--line);border-radius:999px}.dot{width:7px;height:7px;border-radius:50%;background:var(--soft)}.status[data-state=ready] .dot{background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 16%,transparent)}.status[data-state=error] .dot{background:var(--danger)}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 14px;border-radius:10px;font-weight:600;font-size:12px;transition:.15s}.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#17150e}.btn:disabled{opacity:.42;cursor:not-allowed}
+main{max-width:1480px;margin:0 auto;padding:28px clamp(16px,3vw,42px) 44px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.85fr);gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h2{font:600 19px Fraunces,serif;margin:0}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--soft)}
+.stage{height:min(66vh,680px);min-height:320px;background:#080a08;position:relative;display:grid;place-items:center;overflow:hidden}.stage video,.stage img{width:100%;height:100%;object-fit:contain;display:block}.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.empty{padding:30px;text-align:center;color:#a4aa9f}.empty .glyph{font:500 48px Fraunces;color:#d4ad45;margin-bottom:10px}.empty strong{display:block;color:#f2f3ed;font:600 21px Fraunces;margin-bottom:7px}.empty span{font-size:12px;line-height:1.7}
+.controls{padding:14px 18px;display:flex;align-items:center;flex-wrap:wrap;gap:9px;border-top:1px solid var(--line)}.controls .spacer{flex:1}.hint{padding:0 20px 16px;color:var(--soft);font-size:11px;line-height:1.6}
+.side{display:flex;flex-direction:column;gap:16px}.side .panel{box-shadow:none}.side-content{padding:17px 18px}.side-title{font:600 18px Fraunces;margin:0 0 12px}.task-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.task{padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);text-align:left;min-height:65px}.task b{display:block;font-size:12px;margin-bottom:4px}.task small{font-size:10px;color:var(--muted)}.task.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
+.layers{display:flex;flex-wrap:wrap;gap:12px}.layers label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}.layers input{accent-color:var(--accent)}
+.progress-wrap{height:5px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}.progress{height:100%;width:0;background:var(--accent);transition:width .2s}
+.log{font-size:11px;color:var(--muted);line-height:1.55;margin-top:9px;min-height:17px}.result-list{display:grid;gap:8px;max-height:270px;overflow:auto}.result{padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center}.swatch{width:9px;height:9px;border-radius:3px}.result b{font-size:12px;text-transform:capitalize}.result small{font-size:10px;color:var(--muted)}.empty-result{font-size:12px;color:var(--soft);line-height:1.6}
+footer{max-width:1480px;margin:auto;padding:0 clamp(16px,3vw,42px) 28px;color:var(--soft);font-size:11px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+#file{display:none}.notice{border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel));border-radius:12px;padding:12px;color:var(--muted);font-size:11px;line-height:1.6}
+@media(max-width:900px){main{grid-template-columns:1fr}.stage{height:55vh;min-height:280px}.side{display:grid;grid-template-columns:1fr 1fr}.side .panel:last-child{grid-column:1/-1}}
+@media(max-width:560px){header{height:auto;padding:14px 16px;align-items:flex-start}.brand h1{font-size:19px}.status{display:none}main{padding:16px 12px 28px;gap:12px}.side{display:flex}.panel-head{padding:15px}.controls{padding:12px}.stage{min-height:250px;height:43vh}.task-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark">M</div><div><h1>Mirage Studio</h1><p>Local vision · live segmentation</p></div></div>
+  <div class="head-actions"><div class="status" id="status" data-state="loading"><i class="dot"></i><span id="statusText">Preparing vision engine…</span></div><button class="btn" id="themeBtn" type="button">☼ Light mode</button></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="panel-head"><div><div class="eyebrow">Live workspace</div><h2>Vision monitor</h2></div><span class="eyebrow" id="modeLabel">Awaiting source</span></div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty"><div class="glyph">◉</div><strong>See what Mirage sees.</strong><span>Start your camera or upload an image.<br>Analysis runs locally in your browser.</span></div>
+      <video id="video" autoplay playsinline muted hidden></video>
+      <img id="photo" alt="Selected image" hidden>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="startBtn" disabled>Start live camera</button>
+      <button class="btn" id="stopBtn" disabled>Stop camera</button>
+      <button class="btn" id="switchBtn" disabled>Switch camera</button>
+      <label class="btn" for="file">Upload image</label><input id="file" type="file" accept="image/*">
+      <span class="spacer"></span><button class="btn" id="analyzeBtn" disabled>Analyze image</button>
+    </div>
+    <div class="hint">Camera frames are sampled one at a time. Mirage waits for each inference to finish before sending the next frame, so the browser does not build up a queue. Video and images stay on this device.</div>
+  </section>
+  <aside class="side">
+    <section class="panel">
+      <div class="side-content"><h3 class="side-title">Analysis mode</h3>
+        <div class="task-grid">
+          <button class="task active" data-task="overview"><b>Full overview</b><small>Scene, objects, text and masks</small></button>
+          <button class="task" data-task="objects"><b>Object detection</b><small>Boxes, labels and segmentation</small></button>
+          <button class="task" data-task="text"><b>Read text</b><small>OCR and text regions</small></button>
+          <button class="task" data-task="scene"><b>Scene description</b><small>Understand the environment</small></button>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="side-content"><h3 class="side-title">Overlay layers</h3>
+        <div class="layers">
+          <label><input type="checkbox" id="masks" checked> Masks</label>
+          <label><input type="checkbox" id="boxes" checked> Boxes</label>
+          <label><input type="checkbox" id="labels" checked> Labels</label>
+          <label><input type="checkbox" id="textLayer" checked> Text regions</label>
+        </div>
+        <div class="progress-wrap"><div class="progress" id="progress"></div></div>
+        <div class="log" id="log">Downloading the original Mirage vision model on first use…</div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="side-content"><h3 class="side-title">Detected objects <span id="count" style="color:var(--muted);font:500 12px Inter">0</span></h3>
+        <div class="result-list" id="results"><div class="empty-result">Object detections and segmentation results will appear here after the first analysis.</div></div>
+      </div>
+    </section>
+    <div class="notice">Privacy: inference is performed in this browser using the original Cactus WebAssembly runtime and Mirage weights. The model and runtime are downloaded from the upstream project on first use and cached when browser storage permits. No image upload API is used.</div>
+  </aside>
+</main>
+<footer><span>Mirage Studio · Browser-based inference</span><span>Engine and model: Hantuhan / Cactus-Compute · Apache-2.0</span></footer>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const status = (state, text) => { $("status").dataset.state=state; $("statusText").textContent=text; };
+const setLog = text => $("log").textContent=text;
+const worker = new Worker("./worker.js");
+let engineReady=false, stream=null, cameraOn=false, busy=false, facing="environment", sourceKind=null, sourceBitmap=null, latestResult=null, frameTimer=null, frameCount=0;
+let task="overview";
+const palette=["#f4bd3d","#55a8f2","#f078a9","#47c99a","#a88cf4","#fb806d","#22c8d8","#f29a46"];
+const video=$("video"), photo=$("photo"), overlay=$("overlay"), ctx=overlay.getContext("2d",{alpha:true});
+const proc=document.createElement("canvas"), pctx=proc.getContext("2d",{willReadFrequently:true});
+function progress(p){$("progress").style.width=Math.max(0,Math.min(100,p))+"%";}
+function enable(){ $("startBtn").disabled=!engineReady; $("analyzeBtn").disabled=!engineReady||!sourceBitmap||cameraOn; }
+worker.onmessage=({data:m})=>{
+ if(m.type==="progress"){
+   if(m.phase==="engine") {status("loading","Loading WebAssembly engine…");setLog("Fetching original Cactus WebAssembly runtime…");}
+   else if(m.phase==="download"){status("loading","Downloading Mirage model…");setLog("Downloading model "+(m.total?Math.round(m.loaded/m.total*100):Math.round(m.loaded/1048576))+(m.total?"%":" MB"));progress(m.total?m.loaded/m.total*100:0);}
+   else if(m.phase==="cache"){status("loading","Loading cached model…");setLog("Using the cached Mirage model.");progress(100);}
+   else if(m.phase==="load"){status("loading","Preparing model weights…");setLog("Model downloaded. Initializing vision model…");}
+ } else if(m.type==="ready"){
+   engineReady=true;status("ready","Mirage ready · on-device");setLog("Model is ready. First load is complete; cached copies are reused when available.");progress(100);enable();
+ } else if(m.type==="error"){
+   status("error","Engine failed");setLog(m.error||"Unknown engine error");console.error(m.error);enable();
+ } else if(m.type==="result"){
+   busy=false;
+   if(m.error){setLog("Inference error: "+m.error);return;}
+   latestResult=m.result||{}; drawOverlay(latestResult); renderResults(latestResult);
+   const sec=(m.elapsed_ms/1000).toFixed(2);
+   setLog("Inference "+sec+" s · frame "+(++frameCount)+" · "+(cameraOn?"live":"image"));
+   if(!cameraOn) status("ready","Analysis complete · on-device");
+ }
+};
+worker.onerror=e=>{status("error","Worker error");setLog(e.message||"Could not start the inference worker.");};
+function sendFrame(source){
+ if(!engineReady||busy||!source)return false;
+ const w=source.videoWidth||source.naturalWidth||source.width, h=source.videoHeight||source.naturalHeight||source.height;
+ if(!w||!h)return false;
+ const scale=Math.min(1,960/Math.max(w,h)), W=Math.max(1,Math.round(w*scale)), H=Math.max(1,Math.round(h*scale));
+ proc.width=W;proc.height=H;pctx.drawImage(source,0,0,W,H);
+ const rgba=pctx.getImageData(0,0,W,H).data, rgb=new Uint8Array(W*H*3);
+ for(let i=0,j=0;i<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
+ busy=true;
+ worker.postMessage({id:Date.now()+Math.random(),payload:{rgb:rgb.buffer,width:W,height:H,options:optionsForTask(),language:null}},[rgb.buffer]);
+ return true;
+}
+function optionsForTask(){
+ const sections=task==="objects"?["objects"]:task==="text"?["text"]:task==="scene"?["scene","reasoning"]:["scene","objects","text","relations"];
+ return {sections,mask_format:"polygons",conf:0.25,text_conf:0.25,max_objects:32,max_text_lines:32,max_tokens:512,nms:true};
+}
+function maskRings(mask){if(!Array.isArray(mask)||!mask.length)return[];if(typeof mask[0]==="number")return[mask];if(Array.isArray(mask[0])&&typeof mask[0][0]==="number")return mask;return Array.isArray(mask[0])?mask.flatMap(maskRings):[];}
+function drawOverlay(result){
+ const src=sourceKind==="camera"?video:photo;
+ const w=src.videoWidth||src.naturalWidth||src.width||1, h=src.videoHeight||src.naturalHeight||src.height||1;
+ overlay.width=w;overlay.height=h;ctx.clearRect(0,0,w,h);
+ const objs=Array.isArray(result.objects)?result.objects:[];
+ objs.forEach((o,i)=>{
+   const color=palette[i%palette.length];
+   if($("masks").checked){
+    const rings=maskRings(o.mask); if(rings.length){ctx.beginPath();rings.forEach(r=>{if(r.length<6)return;ctx.moveTo(r[0]*w/1000,r[1]*h/1000);for(let k=2;k+1<r.length;k+=2)ctx.lineTo(r[k]*w/1000,r[k+1]*h/1000);ctx.closePath();});ctx.fillStyle=color;ctx.globalAlpha=.28;ctx.fill("evenodd");ctx.globalAlpha=.95;ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,Math.max(w,h)/500);ctx.stroke();ctx.globalAlpha=1;}
+   }
+   if($("boxes").checked&&Array.isArray(o.bbox)){const [x0,y0,x1,y1]=o.bbox;ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,Math.max(w,h)/450);ctx.strokeRect(x0*w/1000,y0*h/1000,(x1-x0)*w/1000,(y1-y0)*h/1000);}
+   if($("labels").checked&&Array.isArray(o.bbox)){const [x0,y0]=o.bbox;const label=String(o.name||"object")+(typeof o.score==="number"?" "+Math.round(o.score*100)+"%":"");ctx.font=`600 ${Math.max(13,Math.round(Math.max(w,h)/55))}px Inter`;const pad=6,tw=ctx.measureText(label).width+pad*2,th=23,x=Math.max(0,x0*w/1000),y=Math.max(th,y0*h/1000);ctx.fillStyle=color;ctx.fillRect(x,y-th,tw,th);ctx.fillStyle="#151515";ctx.fillText(label,x+pad,y-7);}
+ });
+ if($("textLayer").checked&&(result.text||[]).length){(result.text||[]).forEach(t=>{if(!Array.isArray(t.bbox))return;const [x0,y0,x1,y1]=t.bbox;ctx.strokeStyle="#ffdf62";ctx.lineWidth=2;ctx.strokeRect(x0*w/1000,y0*h/1000,(x1-x0)*w/1000,(y1-y0)*h/1000);});}
+}
+function renderResults(result){
+ const objs=Array.isArray(result.objects)?result.objects:[];$("count").textContent=String(objs.length);
+ $("results").innerHTML=objs.length?objs.map((o,i)=>`<div class="result"><i class="swatch" style="background:${palette[i%palette.length]}"></i><div><b>${escapeHtml(o.name||"Object")}</b><br><small>${typeof o.score==="number"?(o.score*100).toFixed(1)+"% confidence":"Detected object"}${o.mask?" · mask available":""}</small></div><small>#${i+1}</small></div>`).join(""):`<div class="empty-result">No objects returned in this frame. Try a closer, brighter view or select Full overview.</div>`;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function startCamera(){
+ if(!engineReady)return;
+ try{
+  stopCamera();
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false});
+  video.srcObject=stream;await video.play();video.hidden=false;photo.hidden=true;$("empty").hidden=true;
+  sourceKind="camera";cameraOn=true;$("modeLabel").textContent="Live camera";$("startBtn").disabled=true;$("stopBtn").disabled=false;$("switchBtn").disabled=false;$("analyzeBtn").disabled=true;
+  status("ready","Camera active · analyzing frames");setLog("Camera started. Processing one frame at a time…");frameLoop();
+ }catch(e){status("error","Camera unavailable");setLog("Camera error: "+e.message+" — use HTTPS or localhost and allow camera access.");}
+}
+function frameLoop(){
+ if(!cameraOn)return;
+ if(!busy&&video.readyState>=2)sendFrame(video);
+ frameTimer=setTimeout(frameLoop,650);
+}
+function stopCamera(){
+ cameraOn=false;if(frameTimer)clearTimeout(frameTimer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+ video.pause();video.srcObject=null;video.hidden=true;$("stopBtn").disabled=true;$("switchBtn").disabled=true;$("startBtn").disabled=!engineReady;
+ if(sourceKind==="camera"){sourceKind=null;overlay.width=1;overlay.height=1;$("empty").hidden=false;$("modeLabel").textContent="Awaiting source";}
+ enable();
+}
+$("startBtn").addEventListener("click",startCamera);
+$("stopBtn").addEventListener("click",stopCamera);
+$("switchBtn").addEventListener("click",()=>{facing=facing==="environment"?"user":"environment";startCamera();});
+$("file").addEventListener("change",async e=>{
+ const f=e.target.files&&e.target.files[0];if(!f)return;
+ stopCamera();try{const url=URL.createObjectURL(f);photo.onload=()=>{sourceKind="image";sourceBitmap=photo;photo.hidden=false;$("empty").hidden=true;$("modeLabel").textContent=f.name;overlay.width=photo.naturalWidth;overlay.height=photo.naturalHeight;ctx.clearRect(0,0,overlay.width,overlay.height);latestResult=null;enable();setLog("Image loaded. Select Analyze image to run Mirage.");URL.revokeObjectURL(url);};photo.onerror=()=>setLog("Could not open this image.");photo.src=url;}catch(err){setLog(err.message);}
+});
+$("analyzeBtn").addEventListener("click",()=>{if(sourceKind==="image"&&sourceBitmap&&!busy){latestResult=null;sendFrame(sourceBitmap);status("loading","Analyzing image…");}});
+document.querySelectorAll(".task").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".task").forEach(x=>x.classList.toggle("active",x===b));task=b.dataset.task;if(cameraOn){setLog("Analysis mode changed. New frames will use "+b.querySelector("b").textContent+".");}else if(sourceKind==="image")$("analyzeBtn").disabled=false;}));
+["masks","boxes","labels","textLayer"].forEach(id=>$(id).addEventListener("change",()=>{if(latestResult)drawOverlay(latestResult);}));
+$("themeBtn").addEventListener("click",()=>{const light=document.documentElement.dataset.theme!=="light";document.documentElement.dataset.theme=light?"light":"dark";$("themeBtn").textContent=light?"☾ Dark mode":"☼ Light mode";try{localStorage.setItem("mirage-theme",light?"light":"dark");}catch{}});
+try{const saved=localStorage.getItem("mirage-theme");if(saved==="light"){document.documentElement.dataset.theme="light";$("themeBtn").textContent="☾ Dark mode";}}catch{}
+status("loading","Starting original Mirage engine…");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f131a">
+<title>Sightline – live object detection that talks</title>
+<style>
+  :root {
+    --bg: #0f131a;
+    --surface: #161b24;
+    --surface-2: #1c2230;
+    --line: #262d3b;
+    --text: #e9edf5;
+    --muted: #8d97ab;
+    --accent: #7ea6ff;
+    --accent-ink: #0b1220;
+    --ok: #5fd6a4;
+    --warn: #f3b95f;
+    --bad: #ff7b7b;
+    --radius: 14px;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-text-size-adjust: 100%; }
+  body { min-height: 100dvh; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .app { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand span { color: var(--muted); font-size: 13px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--text); max-width: 100%; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .pill[data-s="loading"] .dot { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
+  .pill[data-s="idle"] .dot { background: var(--accent); }
+  .pill[data-s="listening"] .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(95,214,164,.18); }
+  .pill[data-s="paused"] .dot { background: var(--muted); }
+  .pill[data-s="error"] .dot { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); } }
+
+  .stage-wrap { display: grid; gap: 12px; }
+  .stage {
+    --ar: 16 / 9; --arn: 1.7778;
+    position: relative; width: min(100%, calc(72dvh * var(--arn))); aspect-ratio: var(--ar);
+    margin: 0 auto; background: #080a0f; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line);
+  }
+  .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage video { object-fit: fill; background: #080a0f; }
+  .stage canvas { pointer-events: none; }
+  .corners i { position: absolute; width: 22px; height: 22px; border: 2px solid rgba(255,255,255,.55); pointer-events: none; }
+  .corners i:nth-child(1) { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+  .corners i:nth-child(2) { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+  .corners i:nth-child(3) { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+  .corners i:nth-child(4) { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+  .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 20px; color: var(--muted); font-size: 14px; }
+  .empty svg { width: 42px; height: 42px; stroke: var(--muted); }
+  .empty b { color: var(--text); font-weight: 600; font-size: 16px; }
+  .stage.live .empty { display: none; }
+
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-height: 46px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation;
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  button:hover:not(:disabled) { background: #232b3c; border-color: #323b50; }
+  button:active:not(:disabled) { transform: scale(.98); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: #96b6ff; border-color: #96b6ff; }
+  button[aria-pressed="false"] .on, button[aria-pressed="true"] .off { display: none; }
+  .bar button { flex: 1 1 140px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex; justify-content: space-between; align-items: center; }
+  .card h2 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .side { display: grid; gap: 14px; }
+
+  .field { display: grid; gap: 7px; margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label, .field .lab { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .field output { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0; }
+
+  input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
+  select, input[type="text"] {
+    width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-height: 44px;
+  }
+
+  .recent { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-height: 40px; }
+  .recent li { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 10px; background: var(--surface-2); border-radius: 10px; font-size: 14px; }
+  .recent .sw { width: 10px; height: 10px; border-radius: 3px; }
+  .recent .pc { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .recent .ago { color: var(--muted); font-size: 12px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .recent .none { display: block; color: var(--muted); background: transparent; padding: 6px 2px; }
+  .link { background: none; border: 0; padding: 4px 6px; min-height: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .link:hover:not(:disabled) { background: none; color: var(--text); }
+
+  .banner { display: none; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; border: 1px solid; }
+  .banner.show { display: flex; }
+  .banner.err { background: rgba(255,123,123,.09); border-color: rgba(255,123,123,.35); color: #ffd3d3; }
+  .banner.note { background: rgba(243,185,95,.09); border-color: rgba(243,185,95,.35); color: #fbe3bb; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>Sightline</h1><span>Live object detection that talks</span></div>
+    <div class="pill" id="status" data-s="loading" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Loading model…</span></div>
+  </header>
+
+  <div class="banner err" id="errBanner" role="alert"></div>
+  <div class="banner note" id="speechBanner" role="note"></div>
+
+  <div class="layout">
+    <section class="stage-wrap" aria-label="Camera">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+        <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="empty" id="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.5 4h5a1 1 0 0 1 .8.4L16.5 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+          <b>Camera is off</b>
+          <span>Press Start camera. Detection runs on your device, nothing is uploaded.</span>
+        </div>
+      </div>
+      <div class="bar">
+        <button class="primary" id="startBtn" type="button">Start camera</button>
+        <button id="stopBtn" type="button" disabled>Stop camera</button>
+        <button id="voiceBtn" type="button" aria-pressed="true" aria-label="Toggle spoken announcements">
+          <span class="on">Voice on</span><span class="off">Voice muted</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-label="Settings">
+        <h2>Settings</h2>
+        <div class="field">
+          <label for="conf">Confidence threshold <output id="confOut">65%</output></label>
+          <input type="range" id="conf" min="30" max="95" step="1" value="65">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="cooldown">Repeat cooldown</label>
+            <select id="cooldown">
+              <option value="2">2 seconds</option>
+              <option value="3">3 seconds</option>
+              <option value="4" selected>4 seconds</option>
+              <option value="5">5 seconds</option>
+              <option value="10">10 seconds</option>
+              <option value="20">20 seconds</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="facing">Camera</label>
+            <select id="facing">
+              <option value="environment">Rear</option>
+              <option value="user">Front</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="model">Model</label>
+          <select id="model">
+            <option value="lite_mobilenet_v2" selected>Fast (best for phones)</option>
+            <option value="mobilenet_v2">Accurate (slower)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ignore">Never speak these</label>
+          <input type="text" id="ignore" value="dining table, bench" autocomplete="off" spellcheck="false">
+          <p class="hint">Comma separated COCO labels, for example: chair, potted plant. They still get boxes.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Recently detected">
+        <h2>Recently detected <button class="link" id="clearBtn" type="button">Clear</button></h2>
+        <ul class="recent" id="recent"><li class="none">Nothing detected yet.</li></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    video: $('video'), canvas: $('overlay'), stage: $('stage'),
+    start: $('startBtn'), stop: $('stopBtn'), voice: $('voiceBtn'), clear: $('clearBtn'),
+    conf: $('conf'), confOut: $('confOut'), cooldown: $('cooldown'), facing: $('facing'),
+    model: $('model'), ignore: $('ignore'), recent: $('recent'),
+    status: $('status'), statusText: $('statusText'),
+    err: $('errBanner'), speechNote: $('speechBanner')
+  };
+  const ctx = el.canvas.getContext('2d');
+
+  const MIN_FRAME_MS = 45;
+  const STALE_MS = 4500;
+  const MAX_RECENT = 8;
+
+  const S = {
+    model: null, modelBase: 'lite_mobilenet_v2', loadToken: 0,
+    stream: null, running: false, busy: false, raf: 0,
+    lastRun: 0, lastDone: 0, fps: 0, count: 0,
+    voice: true, ignore: new Set(),
+    lastSpoken: new Map(), recent: new Map(), ticker: 0
+  };
+
+  const synthOK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  let pending = [], speaking = false, speechToken = 0, watchdog = 0;
+
+  /* ---------- status and errors ---------- */
+  function setStatus(kind, text) {
+    el.status.dataset.s = kind;
+    el.statusText.textContent = text;
+  }
+  function showError(msg) { el.err.textContent = msg; el.err.classList.add('show'); }
+  function hideError() { el.err.classList.remove('show'); el.err.textContent = ''; }
+
+  /* ---------- model ---------- */
+  async function loadModel(base) {
+    const token = ++S.loadToken;
+    S.model = null;
+    setStatus('loading', 'Loading model…');
+    try {
+      if (!window.tf || !window.cocoSsd) throw new Error('lib');
+      try { await tf.setBackend('webgl'); } catch (e) { /* falls back to default backend */ }
+      await tf.ready();
+      const m = await cocoSsd.load({ base });
+      const z = tf.zeros([64, 64, 3], 'int32');
+      await m.detect(z);
+      z.dispose();
+      if (token !== S.loadToken) return;
+      S.model = m;
+      S.modelBase = base;
+      hideError();
+      setStatus(S.running ? 'listening' : 'idle', S.running ? 'Listening…' : 'Ready. Start the camera.');
+    } catch (e) {
+      if (token !== S.loadToken) return;
+      console.error(e);
+      setStatus('error', 'Model failed to load');
+      showError(e && e.message === 'lib'
+        ? 'The detection libraries could not be downloaded. Check your internet connection and reload the page.'
+        : 'The detection model could not be loaded. Check your internet connection and reload the page.');
+    }
+  }
+
+  /* ---------- camera ---------- */
+  function camErrorMessage(e) {
+    switch (e && e.name) {
+      case 'NotAllowedError':
+      case 'SecurityError': return 'Camera permission was blocked. Allow camera access for this site in your browser settings, then press Start camera.';
+      case 'NotFoundError':
+      case 'DevicesNotFoundError': return 'No camera was found on this device.';
+      case 'NotReadableError':
+      case 'TrackStartError': return 'The camera is busy. Close other apps or tabs that use it, then try again.';
+      case 'OverconstrainedError': return 'This camera does not support the requested settings. Try switching between Front and Rear.';
+      default: return 'The camera could not be started' + (e && e.message ? ': ' + e.message : '.');
+    }
+  }
+
+  async function startCamera() {
+    hideError();
+    if (S.running) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError(window.isSecureContext
+        ? 'This browser does not support camera access. Try a recent Chrome, Edge, Safari or Firefox.'
+        : 'Camera access needs a secure page. Open this file through https:// or http://localhost instead of file://.');
+      setStatus('error', 'Camera unavailable');
+      return;
+    }
+    unlockSpeech();
+    el.start.disabled = true;
+    setStatus('loading', 'Starting camera…');
+    try {
+      S.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: el.facing.value }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+    } catch (e) {
+      el.start.disabled = false;
+      setStatus('error', 'Camera error');
+      showError(camErrorMessage(e));
+      return;
+    }
+    el.video.srcObject = S.stream;
+    try { await el.video.play(); } catch (e) { /* autoplay handled by muted attribute */ }
+    if (el.video.readyState < 1) await new Promise((r) => el.video.addEventListener('loadedmetadata', r, { once: true }));
+    sizeStage();
+    el.stage.classList.add('live');
+    S.running = true; S.fps = 0; S.lastDone = 0;
+    el.stop.disabled = false;
+    el.start.disabled = true;
+    setStatus(S.model ? 'listening' : 'loading', S.model ? 'Listening…' : 'Loading model…');
+    S.ticker = setInterval(tick, 500);
+    S.raf = requestAnimationFrame(loop);
+  }
+
+  function stopCamera(keepUi) {
+    S.running = false;
+    cancelAnimationFrame(S.raf);
+    clearInterval(S.ticker);
+    if (S.stream) S.stream.getTracks().forEach((t) => t.stop());
+    S.stream = null;
+    el.video.srcObject = null;
+    ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+    cancelSpeech();
+    S.lastSpoken.clear();
+    if (!keepUi) {
+      el.stage.classList.remove('live');
+      el.stop.disabled = true;
+      el.start.disabled = false;
+      setStatus(S.model ? 'paused' : 'loading', S.model ? 'Paused' : 'Loading model…');
+    }
+  }
+
+  function sizeStage() {
+    const w = el.video.videoWidth || 1280, h = el.video.videoHeight || 720;
+    el.canvas.width = w; el.canvas.height = h;
+    el.stage.style.setProperty('--ar', w + ' / ' + h);
+    el.stage.style.setProperty('--arn', (w / h).toFixed(4));
+  }
+
+  /* ---------- detection loop ---------- */
+  async function loop(ts) {
+    if (!S.running) return;
+    S.raf = requestAnimationFrame(loop);
+    if (!S.model || S.busy || el.video.readyState < 2 || document.hidden) return;
+    if (ts - S.lastRun < MIN_FRAME_MS) return;
+    S.lastRun = ts;
+    S.busy = true;
+    try {
+      const preds = await S.model.detect(el.video, 20);
+      if (!S.running) return;
+      const now = performance.now();
+      if (S.lastDone) {
+        const inst = 1000 / Math.max(1, now - S.lastDone);
+        S.fps = S.fps ? S.fps * 0.85 + inst * 0.15 : inst;
+      }
+      S.lastDone = now;
+      const thr = el.conf.value / 100;
+      const list = preds.filter((p) => p.score >= thr).sort((a, b) => b.score - a.score);
+      S.count = list.length;
+      draw(list);
+      track(list, now);
+      announce(list, now);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      S.busy = false;
+    }
+  }
+
+  function colorFor(label) {
+    let h = 0;
+    for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ', 85%, 64%)';
+  }
+
+  function draw(list) {
+    const w = el.canvas.width, h = el.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const s = Math.max(0.9, Math.min(2.2, w / 640));
+    const fs = Math.round(13 * s);
+    ctx.font = '600 ' + fs + 'px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const p of list) {
+      const [x, y, bw, bh] = p.bbox;
+      const c = colorFor(p.class);
+      ctx.lineWidth = 2.4 * s;
+      ctx.strokeStyle = c;
+      ctx.strokeRect(x, y, bw, bh);
+      const text = p.class + ' \u00b7 ' + Math.round(p.score * 100) + '%';
+      const tw = ctx.measureText(text).width + 12 * s;
+      const th = fs + 9 * s;
+      let ty = y - th; if (ty < 0) ty = y;
+      let tx = Math.min(x, w - tw); if (tx < 0) tx = 0;
+      ctx.fillStyle = c;
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.fillStyle = '#0b0f17';
+      ctx.fillText(text, tx + 6 * s, ty + th / 2 + 1);
+    }
+  }
+
+  /* ---------- recent list ---------- */
+  function track(list, now) {
+    for (const p of list) {
+      const r = S.recent.get(p.class);
+      if (!r || p.score >= r.score || now - r.t > 1000) S.recent.set(p.class, { score: p.score, t: now });
+      else r.t = now;
+    }
+  }
+
+  function renderRecent() {
+    const items = [...S.recent.entries()].sort((a, b) => b[1].t - a[1].t).slice(0, MAX_RECENT);
+    el.recent.textContent = '';
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'none'; li.textContent = 'Nothing detected yet.';
+      el.recent.appendChild(li);
+      return;
+    }
+    const now = performance.now();
+    for (const [label, r] of items) {
+      const li = document.createElement('li');
+      const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = colorFor(label);
+      const nm = document.createElement('span'); nm.textContent = label;
+      const pc = document.createElement('span'); pc.className = 'pc'; pc.textContent = Math.round(r.score * 100) + '%';
+      const ag = document.createElement('span'); ag.className = 'ago';
+      const sec = Math.round((now - r.t) / 1000);
+      ag.textContent = sec < 2 ? 'now' : sec + 's';
+      li.append(sw, nm, pc, ag);
+      el.recent.appendChild(li);
+    }
+  }
+
+  function tick() {
+    if (!S.running) return;
+    renderRecent();
+    if (S.model) {
+      const n = S.count;
+      setStatus('listening', 'Listening \u00b7 ' + n + (n === 1 ? ' object' : ' objects') + ' \u00b7 ' + Math.round(S.fps) + ' fps');
+    }
+  }
+
+  /* ---------- speech ---------- */
+  function parseIgnore() {
+    S.ignore = new Set(el.ignore.value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean));
+  }
+
+  function unlockSpeech() {
+    if (!synthOK) return;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    } catch (e) { /* ignore */ }
+  }
+
+  function announce(list, now) {
+    if (!S.voice || !synthOK || !list.length) return;
+    const cd = Number(el.cooldown.value) * 1000;
+    const fresh = [];
+    for (const p of list) {
+      const l = p.class;
+      if (S.ignore.has(l.toLowerCase()) || fresh.includes(l)) continue;
+      const last = S.lastSpoken.get(l);
+      if (last === undefined || now - last >= cd) fresh.push(l);
+      if (fresh.length >= 3) break;
+    }
+    if (!fresh.length) return;
+    for (const l of fresh) S.lastSpoken.set(l, now);
+    for (const l of fresh) if (!pending.some((x) => x.label === l)) pending.push({ label: l, t: now });
+    if (pending.length > 4) pending.splice(0, pending.length - 4);
+    if (!speaking) speakNext();
+  }
+
+  function speakNext() {
+    const now = performance.now();
+    while (pending.length && now - pending[0].t > STALE_MS) pending.shift();
+    if (!pending.length) { speaking = false; return; }
+    const labels = pending.splice(0, 3).map((x) => x.label);
+    const u = new SpeechSynthesisUtterance(labels.join(', '));
+    u.rate = 1.05;
+    u.lang = navigator.language || 'en-US';
+    const id = ++speechToken;
+    const done = () => {
+      if (id !== speechToken) return;
+      clearTimeout(watchdog);
+      speaking = false;
+      speakNext();
+    };
+    u.onend = done;
+    u.onerror = done;
+    speaking = true;
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      if (id !== speechToken) return;
+      speechToken++;
+      try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+      speaking = false;
+      speakNext();
+    }, 4000);
+    try { speechSynthesis.speak(u); } catch (e) { speaking = false; }
+  }
+
+  function cancelSpeech() {
+    speechToken++;
+    pending = [];
+    speaking = false;
+    clearTimeout(watchdog);
+    if (synthOK) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+  }
+
+  /* ---------- UI wiring ---------- */
+  el.start.addEventListener('click', startCamera);
+  el.stop.addEventListener('click', () => stopCamera(false));
+
+  el.voice.addEventListener('click', () => {
+    if (!synthOK) return;
+    S.voice = !S.voice;
+    el.voice.setAttribute('aria-pressed', String(S.voice));
+    if (!S.voice) cancelSpeech(); else unlockSpeech();
+  });
+
+  el.conf.addEventListener('input', () => { el.confOut.textContent = el.conf.value + '%'; });
+  el.ignore.addEventListener('input', parseIgnore);
+  el.clear.addEventListener('click', () => { S.recent.clear(); renderRecent(); });
+
+  el.facing.addEventListener('change', async () => {
+    if (!S.running) return;
+    stopCamera(true);
+    await startCamera();
+  });
+
+  el.model.addEventListener('change', () => loadModel(el.model.value));
+  el.video.addEventListener('resize', () => { if (S.running) sizeStage(); });
+  window.addEventListener('pagehide', () => stopCamera(true));
+
+  /* ---------- init ---------- */
+  if (!synthOK) {
+    S.voice = false;
+    el.voice.disabled = true;
+    el.voice.setAttribute('aria-pressed', 'false');
+    el.speechNote.textContent = 'Spoken announcements are not supported in this browser. Detection still works with boxes and labels.';
+    el.speechNote.classList.add('show');
+  }
+  if (!window.isSecureContext) {
+    showError('Camera access needs a secure page. Open this file through https:// or http://localhost instead of file://.');
+  }
+  parseIgnore();
+  loadModel(S.modelBase);
+})();
+</script>
+</body>
+</html>
